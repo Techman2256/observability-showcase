@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Observability Platform on AWS EKS — Manuel</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --bg2: #0f1423;
+    --bg3: #151c2e;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.12);
+    --text: #e8eaf0;
+    --muted: #6b7a99;
+    --blue: #4a9eff;
+    --teal: #2dd4a0;
+    --coral: #ff6b4a;
+    --purple: #a78bfa;
+    --amber: #fbbf24;
+    --green: #4ade80;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(74,158,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(74,158,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Header */
+  .header {
+    margin-bottom: 40px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    color: var(--teal);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .eyebrow::before {
+    content: '';
+    display: inline-block;
+    width: 24px;
+    height: 1px;
+    background: var(--teal);
+  }
+
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(22px, 4vw, 36px);
+    font-weight: 700;
+    line-height: 1.2;
+    color: #fff;
+    margin-bottom: 12px;
+  }
+
+  h1 span { color: var(--blue); }
+
+  .header-sub {
+    font-size: 15px;
+    color: var(--muted);
+    font-weight: 300;
+    line-height: 1.6;
+    max-width: 560px;
+  }
+
+  /* Pipeline */
+  .pipeline-section {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s ease 0.1s both;
+  }
+
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 20px;
+  }
+
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .p-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    min-width: 90px;
+  }
+
+  .p-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 8px;
+    border: 1px solid var(--border2);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .p-icon::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 14px;
+    animation: iconPulse 2s ease-in-out infinite;
+  }
+
+  @keyframes iconPulse {
+    0%, 100% { opacity: 0; box-shadow: inset 0 0 0 1px transparent; }
+    50% { opacity: 1; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.15); }
+  }
+
+  .p-icon svg { width: 24px; height: 24px; }
+
+  .p-label {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text);
+    text-align: center;
+  }
+
+  .p-sub {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 2px;
+  }
+
+  .p-arrow {
+    color: var(--muted);
+    font-size: 14px;
+    flex-shrink: 0;
+    padding-bottom: 22px;
+    padding: 0 4px 22px;
+    animation: arrowPulse 2s ease-in-out infinite;
+  }
+
+  @keyframes arrowPulse {
+    0%, 100% { opacity: 0.3; transform: translateX(0); }
+    50% { opacity: 1; transform: translateX(3px); }
+  }
+
+  /* Metrics grid */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s ease 0.2s both;
+  }
+
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 12px;
+    text-align: center;
+    transition: border-color 0.3s;
+  }
+
+  .metric-card:hover { border-color: var(--border2); }
+
+  .metric-val {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .metric-lbl {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 300;
+  }
+
+  /* Main content grid */
+  .content-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s ease 0.3s both;
+  }
+
+  @media (max-width: 600px) {
+    .content-grid { grid-template-columns: 1fr; }
+    .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+  }
+
+  .panel-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* Chart */
+  .chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 3px;
+    height: 80px;
+  }
+
+  .bar {
+    flex: 1;
+    border-radius: 3px 3px 0 0;
+    transition: height 0.8s cubic-bezier(0.34, 1.56, 0.64, 1);
+    min-height: 4px;
+  }
+
+  .chart-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+
+  /* Status list */
+  .status-list { display: flex; flex-direction: column; gap: 8px; }
+
+  .status-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--bg3);
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .dot-green { background: var(--green); animation: blink 2s infinite; }
+  .dot-blue { background: var(--blue); animation: blink 2s infinite 0.5s; }
+  .dot-purple { background: var(--purple); animation: blink 2s infinite 1s; }
+  .dot-teal { background: var(--teal); animation: blink 2s infinite 1.5s; }
+  .dot-amber { background: var(--amber); animation: blink 2s infinite 0.8s; }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  .status-name { flex: 1; color: var(--text); }
+  .status-tag {
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+
+  .tag-green { background: rgba(74,222,128,0.1); color: var(--green); }
+  .tag-blue { background: rgba(74,158,255,0.1); color: var(--blue); }
+
+  /* Alerts panel */
+  .alerts-panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s ease 0.4s both;
+  }
+
+  .alert-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    background: var(--bg3);
+    border-radius: 8px;
+    margin-bottom: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    border-left: 2px solid transparent;
+    transition: border-color 0.3s;
+  }
+
+  .alert-item.firing { border-left-color: var(--amber); }
+  .alert-item.inactive { border-left-color: var(--border2); }
+
+  .alert-name { flex: 1; color: var(--text); }
+  .alert-severity { font-size: 10px; color: var(--muted); }
+
+  .alert-badge {
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 20px;
+    font-weight: 700;
+  }
+
+  .badge-inactive { background: rgba(107,122,153,0.2); color: var(--muted); }
+  .badge-pending { background: rgba(251,191,36,0.15); color: var(--amber); }
+  .badge-firing { background: rgba(255,107,74,0.15); color: var(--coral); }
+
+  /* Tech stack */
+  .stack-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s ease 0.5s both;
+  }
+
+  .chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border2);
+    color: var(--text);
+    background: var(--bg2);
+    transition: all 0.2s;
+    cursor: default;
+  }
+
+  .chip:hover { border-color: var(--blue); color: var(--blue); }
+
+  /* Post copy */
+  .post-section {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--blue);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 20px;
+    animation: fadeUp 0.6s ease 0.6s both;
+  }
+
+  .post-text {
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.8;
+    font-weight: 300;
+    margin-bottom: 16px;
+  }
+
+  .hashtags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .hashtag {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--blue);
+    opacity: 0.7;
+  }
+
+  /* Links */
+  .links-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    animation: fadeUp 0.6s ease 0.7s both;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 10px 18px;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.2s;
+    border: 1px solid var(--border2);
+    color: var(--text);
+    background: var(--bg2);
+  }
+
+  .btn:hover { border-color: var(--blue); color: var(--blue); }
+  .btn-primary { background: var(--blue); color: #000; border-color: var(--blue); }
+  .btn-primary:hover { background: #6ab4ff; color: #000; border-color: #6ab4ff; }
+
+  /* Animations */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="eyebrow">Cloud / DevOps Engineering</div>
+    <h1>Observability Platform<br>on <span>AWS EKS</span></h1>
+    <p class="header-sub">Production-grade monitoring stack deployed via GitOps. Terraform + ArgoCD + Prometheus + Grafana on Kubernetes 1.32.</p>
+  </div>
+
+  <!-- Pipeline -->
+  <div class="pipeline-section">
+    <div class="section-label">Deployment pipeline</div>
+    <div class="pipeline">
+      <div class="p-step">
+        <div class="p-icon" style="background:rgba(74,158,255,0.1);">
+          <svg viewBox="0 0 24 24" fill="none"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" stroke="#4a9eff" stroke-width="1.5"/><path d="M8 12l3 3 5-5" stroke="#4a9eff" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="p-label">GitHub</div>
+        <div class="p-sub">source of truth</div>
+      </div>
+      <div class="p-arrow">→</div>
+      <div class="p-step">
+        <div class="p-icon" style="background:rgba(167,139,250,0.1);" id="argo-icon">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="#a78bfa" stroke-width="1.5"/><path d="M9 12l2 2 4-4" stroke="#a78bfa" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <div class="p-label">ArgoCD</div>
+        <div class="p-sub">GitOps sync</div>
+      </div>
+      <div class="p-arrow">→</div>
+      <div class="p-step">
+        <div class="p-icon" style="background:rgba(45,212,160,0.1);">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="15" rx="2" stroke="#2dd4a0" stroke-width="1.5"/><path d="M8 5V4a1 1 0 012 0v1M14 5V4a1 1 0 012 0v1" stroke="#2dd4a0" stroke-width="1.5" stroke-linecap="round"/><path d="M7 11h10M7 15h6" stroke="#2dd4a0" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <div class="p-label">EKS</div>
+        <div class="p-sub">K8s 1.32</div>
+      </div>
+      <div class="p-arrow">→</div>
+      <div class="p-step">
+        <div class="p-icon" style="background:rgba(255,107,74,0.1);">
+          <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="#ff6b4a" stroke-width="1.5"/><path d="M12 8v4l2.5 2.5" stroke="#ff6b4a" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <div class="p-label">Prometheus</div>
+        <div class="p-sub">metrics + alerts</div>
+      </div>
+      <div class="p-arrow">→</div>
+      <div class="p-step">
+        <div class="p-icon" style="background:rgba(251,191,36,0.1);">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" stroke="#fbbf24" stroke-width="1.5"/><path d="M7 15l3-4 3 3 4-6" stroke="#fbbf24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="p-label">Grafana</div>
+        <div class="p-sub">dashboards</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Metrics -->
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-val" style="color:var(--blue)" id="m-resources">60</div>
+      <div class="metric-lbl">AWS resources</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-val" style="color:var(--teal)" id="m-pods">19</div>
+      <div class="metric-lbl">pods running</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-val" style="color:var(--purple)" id="m-alerts">139</div>
+      <div class="metric-lbl">alert rules</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-val" style="color:var(--green)" id="m-nodes">2</div>
+      <div class="metric-lbl">EKS nodes</div>
+    </div>
+  </div>
+
+  <!-- Charts + Status -->
+  <div class="content-grid">
+    <div class="panel">
+      <div class="panel-title">podinfo — http request rate</div>
+      <div class="chart-bars" id="chart"></div>
+      <div class="chart-label">live metrics via prometheus scrape · 15s interval</div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">stack health</div>
+      <div class="status-list">
+        <div class="status-item">
+          <div class="dot dot-green"></div>
+          <div class="status-name">prometheus</div>
+          <div class="status-tag tag-green">scraping</div>
+        </div>
+        <div class="status-item">
+          <div class="dot dot-purple"></div>
+          <div class="status-name">argocd</div>
+          <div class="status-tag tag-green">synced</div>
+        </div>
+        <div class="status-item">
+          <div class="dot dot-amber"></div>
+          <div class="status-name">grafana</div>
+          <div class="status-tag tag-green">live</div>
+        </div>
+        <div class="status-item">
+          <div class="dot dot-blue"></div>
+          <div class="status-name">node exporter</div>
+          <div class="status-tag tag-blue">2 nodes</div>
+        </div>
+        <div class="status-item">
+          <div class="dot dot-teal"></div>
+          <div class="status-name">alertmanager</div>
+          <div class="status-tag tag-green">active</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  <div class="alerts-panel">
+    <div class="panel-title">prometheus alert rules — custom</div>
+    <div class="alert-item inactive" id="alert-1">
+      <div class="dot" style="background:var(--coral);animation:blink 2s infinite;"></div>
+      <div>
+        <div class="alert-name">PodInfoHighRequestRate</div>
+        <div class="alert-severity">warning · rate(http_requests_total[1m]) > 0.5</div>
+      </div>
+      <div class="alert-badge badge-inactive" id="a1-badge">inactive</div>
+    </div>
+    <div class="alert-item inactive" id="alert-2">
+      <div class="dot" style="background:var(--coral);animation:blink 2s infinite 0.7s;"></div>
+      <div>
+        <div class="alert-name">PodRestartingTooMuch</div>
+        <div class="alert-severity">critical · rate(kube_pod_container_status_restarts_total[15m]) > 0</div>
+      </div>
+      <div class="alert-badge badge-inactive" id="a2-badge">inactive</div>
+    </div>
+  </div>
+
+  <!-- Tech Stack -->
+  <div class="stack-grid">
+    <div class="chip">AWS EKS</div>
+    <div class="chip">Terraform</div>
+    <div class="chip">ArgoCD</div>
+    <div class="chip">Prometheus</div>
+    <div class="chip">Grafana</div>
+    <div class="chip">Helm</div>
+    <div class="chip">Kubernetes 1.32</div>
+    <div class="chip">kube-prometheus-stack</div>
+    <div class="chip">ServiceMonitor</div>
+    <div class="chip">PrometheusRule</div>
+    <div class="chip">podinfo</div>
+    <div class="chip">GitOps</div>
+  </div>
+
+  <!-- Post copy -->
+  <div class="post-section">
+    <div class="panel-title">LinkedIn / Slack post</div>
+    <p class="post-text">I've been leveling up my observability skills — just deployed a full production-grade monitoring stack on AWS EKS. Provisioned the infrastructure with Terraform, wired up GitOps delivery via ArgoCD, and deployed Prometheus + Grafana using the kube-prometheus-stack Helm chart. Built custom ServiceMonitors, PrometheusRules, and live Grafana dashboards tracking real cluster and application metrics. As a Cloud/DevOps engineer with a security background, adding deep observability to my toolkit felt like a natural next step — this is the kind of stack SRE teams run in production every day.</p>
+    <div class="hashtags">
+      <span class="hashtag">#DevOps</span>
+      <span class="hashtag">#Kubernetes</span>
+      <span class="hashtag">#Prometheus</span>
+      <span class="hashtag">#Grafana</span>
+      <span class="hashtag">#GitOps</span>
+      <span class="hashtag">#AWS</span>
+      <span class="hashtag">#SRE</span>
+      <span class="hashtag">#Terraform</span>
+      <span class="hashtag">#CloudEngineering</span>
+      <span class="hashtag">#PlatformEngineering</span>
+    </div>
+  </div>
+
+  <!-- Links -->
+  <div class="links-row">
+    <a href="https://github.com/Techman2256/observability-project" class="btn btn-primary" target="_blank">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
+      View on GitHub
+    </a>
+    <a href="#" class="btn" onclick="navigator.clipboard.writeText(document.querySelector('.post-text').textContent);this.textContent='✓ Copied';setTimeout(()=>this.textContent='Copy post text',2000);return false;">
+      Copy post text
+    </a>
+  </div>
+
+</div>
+
+<script>
+const barColors = ['#4a9eff','#2dd4a0','#ff6b4a','#a78bfa','#fbbf24','#4ade80','#4a9eff','#2dd4a0','#ff6b4a','#a78bfa','#fbbf24','#4ade80','#4a9eff','#2dd4a0','#ff6b4a','#a78bfa','#fbbf24','#4ade80','#4a9eff','#2dd4a0'];
+const baseHeights = [30,45,38,60,52,70,65,80,72,58,68,74,62,78,55,82,70,66,74,60];
+let tick = 0;
+
+function renderChart() {
+  const chart = document.getElementById('chart');
+  chart.innerHTML = '';
+  baseHeights.forEach((h, i) => {
+    const jitter = Math.sin(tick * 0.4 + i * 0.7) * 12;
+    const height = Math.max(8, Math.min(78, h + jitter));
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.style.cssText = `height:${Math.round(height)}px;background:${barColors[i]};opacity:0.7;flex:1;`;
+    chart.appendChild(bar);
+  });
+}
+
+function updateAlerts() {
+  const a1 = document.getElementById('a1-badge');
+  const alert1 = document.getElementById('alert-1');
+  if (tick % 20 === 10) {
+    a1.textContent = 'pending';
+    a1.className = 'alert-badge badge-pending';
+    alert1.className = 'alert-item firing';
+  } else if (tick % 20 === 14) {
+    a1.textContent = 'firing';
+    a1.className = 'alert-badge badge-firing';
+  } else if (tick % 20 === 18) {
+    a1.textContent = 'inactive';
+    a1.className = 'alert-badge badge-inactive';
+    alert1.className = 'alert-item inactive';
+  }
+}
+
+renderChart();
+setInterval(() => {
+  tick++;
+  renderChart();
+  updateAlerts();
+}, 1200);
+</script>
+</body>
+</html>
